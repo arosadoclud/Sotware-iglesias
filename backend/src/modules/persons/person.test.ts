@@ -7,6 +7,7 @@ import User from '../../models/User.model';
 import { authenticate } from '../../middleware/auth.middleware';
 import { tenantGuard } from '../../middleware/tenant.middleware';
 import { getPersons, getPerson, createPerson, updatePerson, deletePerson } from './person.controller';
+import { errorHandler } from '../../middleware/errorHandler.middleware';
 import jwt from 'jsonwebtoken';
 import envConfig from '../../config/env';
 
@@ -19,7 +20,7 @@ describe('Persons Module - Multi-Tenancy', () => {
   let person1Id: string;
   let person2Id: string;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     app = express();
     app.use(express.json());
 
@@ -29,6 +30,7 @@ describe('Persons Module - Multi-Tenancy', () => {
     app.post('/persons', authenticate, tenantGuard, createPerson);
     app.put('/persons/:id', authenticate, tenantGuard, updatePerson);
     app.delete('/persons/:id', authenticate, tenantGuard, deletePerson);
+    app.use(errorHandler);
 
     // Crear 2 iglesias diferentes
     const church1 = await Church.create({
@@ -48,8 +50,8 @@ describe('Persons Module - Multi-Tenancy', () => {
     // Crear usuarios de cada iglesia
     const user1 = await User.create({
       email: 'user1@church1.com',
-      password: 'Test1234!',
-      name: 'User 1',
+      passwordHash: 'Test1234!',
+      fullName: 'User 1',
       role: 'ADMIN',
       churchId: church1Id,
       isEmailVerified: true,
@@ -58,8 +60,8 @@ describe('Persons Module - Multi-Tenancy', () => {
 
     const user2 = await User.create({
       email: 'user2@church2.com',
-      password: 'Test1234!',
-      name: 'User 2',
+      passwordHash: 'Test1234!',
+      fullName: 'User 2',
       role: 'ADMIN',
       churchId: church2Id,
       isEmailVerified: true,
@@ -186,7 +188,7 @@ describe('Persons Module - Multi-Tenancy', () => {
   });
 
   describe('Pagination & Filtering', () => {
-    beforeAll(async () => {
+    beforeEach(async () => {
       // Crear más personas para Church 1
       await Person.create([
         { fullName: 'John Worship', ministry: 'Worship', churchId: church1Id },

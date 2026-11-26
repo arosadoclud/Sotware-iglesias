@@ -121,8 +121,11 @@ async function importToAtlas() {
     }
 
     // Importar personas
-    const personsPath = path.join(__dirname, 'persons-export.json');
-    if (fs.existsSync(personsPath)) {
+    const personsPath = process.env.PERSONS_IMPORT_FILE;
+    if (personsPath && !fs.existsSync(personsPath)) {
+      throw new Error('No se encontró el archivo indicado en PERSONS_IMPORT_FILE');
+    }
+    if (personsPath) {
       const personsData = JSON.parse(fs.readFileSync(personsPath, 'utf-8'));
       
       console.log('\n🙋 Importando Personas...');

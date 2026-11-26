@@ -38,11 +38,15 @@ export const authenticate = async (
     const decoded = jwt.verify(token, envConfig.jwtSecret) as {
       id: string;
       role: string;
+      sessionVersion?: number;
     };
 
     const user = await User.findById(decoded.id);
     if (!user || !user.isActive) {
       throw new UnauthorizedError('Usuario no encontrado o inactivo');
+    }
+    if ((decoded.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) {
+      throw new UnauthorizedError('Sesión revocada');
     }
 
     req.user = user;

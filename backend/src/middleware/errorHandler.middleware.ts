@@ -61,17 +61,13 @@ export const errorHandler = (
   // Log del error
   if (statusCode >= 500) {
     logger.error('Error del servidor:', {
-      message: err.message,
-      stack: err.stack,
-      url: req.originalUrl,
+      errorType: err.name,
       method: req.method,
-      ip: req.ip,
     });
   } else {
     logger.warn('Error del cliente:', {
-      message: err.message,
+      errorType: err.name,
       statusCode,
-      url: req.originalUrl,
       method: req.method,
     });
   }

@@ -225,7 +225,7 @@ describe('RBAC Middleware', () => {
       
       expect(nextFunction).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: expect.stringContaining('No tienes permisos')
+          message: expect.stringContaining("no tiene permiso")
         })
       );
     });

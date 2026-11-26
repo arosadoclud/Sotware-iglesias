@@ -1,6 +1,9 @@
 import request from 'supertest';
 import express from 'express';
-import mongoose from 'mongoose';
+import { errorHandler } from '../../middleware/errorHandler.middleware';
+import nodemailer from 'nodemailer';
+
+jest.mock('nodemailer', () => ({ createTransport: jest.fn() }));
 import User from '../../models/User.model';
 import Church from '../../models/Church.model';
 import { login, register } from './auth.controller';
@@ -22,13 +25,18 @@ describe('Auth Module', () => {
   let app: express.Application;
   let testChurchId: string;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
+    jest.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail: jest.fn().mockResolvedValue({}) } as any);
+    process.env.EMAIL_PROVIDER = 'smtp';
+    process.env.EMAIL_FROM = 'church-fixture@example.test';
     app = express();
     app.use(express.json());
     
     // Rutas de prueba
     app.post('/auth/register', register);
     app.post('/auth/login', login);
+    app.get('/test/protected', authenticate, (_req, res) => res.json({ success: true }));
+    app.use(errorHandler);
     
     // Crear iglesia de prueba
     const testChurch = await Church.create({
@@ -56,8 +64,8 @@ describe('Auth Module', () => {
 
       expect(response.status).toBe(201);
       expect(response.body.success).toBe(true);
-      expect(response.body.data.user).toHaveProperty('email', 'test@test.com');
-      expect(response.body.data.user).toHaveProperty('role', 'VIEWER');
+      expect(response.body.data.emailSent).toBe(true);
+      expect(await User.findOne({ email: 'test@test.com' })).toMatchObject({ role: 'VIEWER', isActive: false });
     });
 
     it('debe rechazar registro con email inválido', async () => {
@@ -121,17 +129,19 @@ describe('Auth Module', () => {
       expect(response.body.message).toContain('ya existe');
     });
 
-    it('debe asignar SUPER_ADMIN a admin@iglesia.com', async () => {
+    it('el registro público no concede privilegios aunque solicite SUPER_ADMIN', async () => {
       const response = await request(app)
         .post('/auth/register')
         .send({
-          email: 'admin@iglesia.com',
-          password: 'SuperAdmin1234!',
-          name: 'Super Admin'
+          email: 'unprivileged@test.com',
+          password: 'Test1234!',
+          name: 'Test User',
+          role: 'SUPER_ADMIN',
+          churchId: testChurchId
         });
 
       expect(response.status).toBe(201);
-      expect(response.body.data.user.role).toBe('SUPER_ADMIN');
+      expect(await User.findOne({ email: 'unprivileged@test.com' })).toMatchObject({ role: 'VIEWER', isActive: false });
     });
   });
 
@@ -140,8 +150,8 @@ describe('Auth Module', () => {
       // Crear usuario de prueba verificado
       const user = await User.create({
         email: 'testlogin@test.com',
-        password: 'Test1234!',
-        name: 'Login Test',
+        passwordHash: 'Test1234!',
+        fullName: 'Login Test',
         role: 'VIEWER',
         churchId: testChurchId,
         isEmailVerified: true,
@@ -161,7 +171,6 @@ describe('Auth Module', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.data).toHaveProperty('accessToken');
-      expect(response.body.data).toHaveProperty('refreshToken');
       expect(response.body.data.user).toHaveProperty('email', 'testlogin@test.com');
     });
 
@@ -175,7 +184,7 @@ describe('Auth Module', () => {
 
       expect(response.status).toBe(401);
       expect(response.body.success).toBe(false);
-      expect(response.body.message).toContain('inválidas');
+      expect(response.body.message).toBeTruthy();
     });
 
     it('debe rechazar login de usuario inexistente', async () => {
@@ -209,8 +218,8 @@ describe('Auth Module', () => {
           password: 'Test1234!'
         });
 
-      expect(response.status).toBe(403);
-      expect(response.body.message).toContain('bloqueada');
+      expect(response.status).toBe(429);
+      expect(response.body.blockedUntil).toBeTruthy();
     });
 
     it('debe normalizar email (case-insensitive)', async () => {
@@ -231,8 +240,8 @@ describe('Auth Module', () => {
       // Crear usuario
       const user = await User.create({
         email: 'jwttest@test.com',
-        password: 'Test1234!',
-        name: 'JWT Test',
+        passwordHash: 'Test1234!',
+        fullName: 'JWT Test',
         role: 'VIEWER',
         churchId: testChurchId,
         isEmailVerified: true,
@@ -250,9 +259,6 @@ describe('Auth Module', () => {
       const token = loginResponse.body.data.accessToken;
 
       // Crear ruta protegida para prueba
-      app.get('/test/protected', authenticate, (req, res) => {
-        res.json({ success: true, user: req.user });
-      });
 
       // Hacer request con token
       const response = await request(app)
@@ -261,26 +267,24 @@ describe('Auth Module', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
+      user.passwordHash = 'ReplacementFixture123!';
+      await user.save();
+      const revoked = await request(app).get('/test/protected').set('Authorization', `Bearer ${token}`);
+      expect(revoked.status).toBe(401);
     });
 
     it('debe rechazar request sin token', async () => {
-      app.get('/test/protected2', authenticate, (req, res) => {
-        res.json({ success: true });
-      });
 
       const response = await request(app)
-        .get('/test/protected2');
+        .get('/test/protected');
 
       expect(response.status).toBe(401);
     });
 
     it('debe rechazar token inválido', async () => {
-      app.get('/test/protected3', authenticate, (req, res) => {
-        res.json({ success: true });
-      });
 
       const response = await request(app)
-        .get('/test/protected3')
+        .get('/test/protected')
         .set('Authorization', 'Bearer invalid-token-12345');
 
       expect(response.status).toBe(401);

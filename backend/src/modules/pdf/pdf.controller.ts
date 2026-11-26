@@ -1,6 +1,6 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../../middleware/auth.middleware';
-import Program from '../../models/Program.model';
+import Program, { ProgramStatus } from '../../models/Program.model';
 import Church from '../../models/Church.model';
 import { pdfService } from './pdf.service';
 import { NotFoundError } from '../../utils/errors';
@@ -96,6 +96,7 @@ export const getProgramPdfUrl = async (
     const program = await Program.findOne({
       _id: req.params.id,
       churchId: req.churchId,
+      status: { $in: [ProgramStatus.PUBLISHED, ProgramStatus.COMPLETED] },
     });
     if (!program) throw new NotFoundError('Programa no encontrado');
 

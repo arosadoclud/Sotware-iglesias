@@ -19,14 +19,6 @@ export const register = async (req: Request, res: Response) => {
     // Normalizar email (trim y lowercase) para comparaciones consistentes
     const normalizedEmail = email ? email.trim().toLowerCase() : '';
 
-    console.log('[REGISTER] Intento de registro:', { 
-      emailOriginal: email,
-      emailNormalizado: normalizedEmail, 
-      hasPassword: !!password, 
-      name, 
-      role, 
-      churchId 
-    });
 
     // Validar email
     const emailValidation = LoginSecurityService.validateEmail(normalizedEmail);
@@ -73,20 +65,8 @@ export const register = async (req: Request, res: Response) => {
       console.log('[REGISTER] Usuario nuevo, procediendo a crear...');
     }
 
-    // DETECCIÓN DE SUPERUSUARIO (debe hacerse ANTES de determinar rol)
-    const isSuperAdminEmail = normalizedEmail === 'admin@iglesia.com';
-    
-    // Determinar el rol: si no se especifica, usar VIEWER (registros públicos)
-    // EXCEPCIÓN: admin@iglesia.com siempre es SUPER_ADMIN
-    // Solo permitir especificar rol diferente si viene de un admin autenticado
-    let finalRole = 'VIEWER';
-    if (isSuperAdminEmail) {
-      finalRole = 'SUPER_ADMIN';
-      console.log('[REGISTER] 🔑 SUPERUSUARIO DETECTADO: asignando rol SUPER_ADMIN');
-    } else if (role && (req as any).user) {
-      // Si hay un usuario autenticado, puede especificar el rol
-      finalRole = role;
-    }
+    // El alta pública siempre comienza como visor.
+    const finalRole = (req as any).user && role ? role : 'VIEWER';
 
     // Para SUPER_ADMIN o ADMIN, crear iglesia por defecto si no se proporciona
     let finalChurchId = churchId;
@@ -141,14 +121,7 @@ export const register = async (req: Request, res: Response) => {
     }
 
     // Determinar si es registro público (requiere verificación de email)
-    // EXCEPCIÓN: admin@iglesia.com (superusuario) nunca requiere verificación
-    const isPublicRegistration = !role && !(req as any).user && !isSuperAdminEmail;
-    
-    if (isSuperAdminEmail) {
-      console.log('[REGISTER] ✅ SUPERUSUARIO DETECTADO: admin@iglesia.com - OMITIENDO VERIFICACIÓN DE EMAIL');
-    } else {
-      console.log('[REGISTER] Tipo registro:', isPublicRegistration ? 'PÚBLICO (con verificación)' : 'ADMIN (sin verificación)');
-    }
+    const isPublicRegistration = !(req as any).user;
 
     // Generar token de verificación de email para registros públicos
     let verificationToken = '';
@@ -253,7 +226,6 @@ export const register = async (req: Request, res: Response) => {
 
     // Crear nuevo usuario (admin creando usuario o superusuario - sin verificación)
     console.log('[REGISTER] ⚡ Creando usuario SIN verificación de email, activo inmediatamente');
-    console.log('[REGISTER] Es superadmin:', isSuperAdminEmail);
     
     const newUser = new User({
       email: normalizedEmail,
@@ -294,7 +266,7 @@ export const register = async (req: Request, res: Response) => {
 
     // Generar token
     const accessToken = jwt.sign(
-      { id: newUser._id, role: newUser.role, churchId: newUser.churchId },
+      { id: newUser._id, role: newUser.role, churchId: newUser.churchId, sessionVersion: newUser.sessionVersion ?? 0 },
       envConfig.jwtSecret,
       { expiresIn: '1d' }
     );
@@ -494,7 +466,7 @@ export const login = async (req: Request, res: Response) => {
     });
 
     const accessToken = jwt.sign(
-      { id: user._id, role: user.role, churchId: user.churchId },
+      { id: user._id, role: user.role, churchId: user.churchId, sessionVersion: user.sessionVersion ?? 0 },
       envConfig.jwtSecret,
       { expiresIn: '1d' }
     );
@@ -1152,7 +1124,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
 
     // Generar token de acceso
     const accessToken = jwt.sign(
-      { id: user._id, role: user.role, churchId: user.churchId },
+      { id: user._id, role: user.role, churchId: user.churchId, sessionVersion: user.sessionVersion ?? 0 },
       envConfig.jwtSecret,
       { expiresIn: '1d' }
     );

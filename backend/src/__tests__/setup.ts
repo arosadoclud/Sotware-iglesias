@@ -9,7 +9,7 @@ let mongoServer: MongoMemoryServer;
 // Setup before all tests
 beforeAll(async () => {
   // Crear servidor MongoDB en memoria
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryServer.create({ binary: { version: '7.0.24' } });
   const mongoUri = mongoServer.getUri();
   
   // Conectar a la base de datos de prueba
@@ -27,7 +27,7 @@ afterEach(async () => {
 // Cleanup después de todos los tests
 afterAll(async () => {
   await mongoose.disconnect();
-  await mongoServer.stop();
+  await mongoServer?.stop();
 });
 
 // Configuraciones globales para tests

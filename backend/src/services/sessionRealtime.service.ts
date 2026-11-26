@@ -23,9 +23,10 @@ export function initSessionRealtime(server: HttpServer): Server {
     try {
       const token = socket.handshake.auth?.token;
       if (typeof token !== 'string') throw new Error('Missing token');
-      const decoded = jwt.verify(token, envConfig.jwtSecret) as { id: string; exp?: number };
+      const decoded = jwt.verify(token, envConfig.jwtSecret) as { id: string; exp?: number; sessionVersion?: number };
       const user = await User.findById(decoded.id);
       if (!user?.isActive || !user.churchId) throw new Error('Inactive session');
+      if ((decoded.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) throw new Error('Revoked session');
       socket.data.userId = user._id.toString();
       socket.data.churchId = user.churchId.toString();
       socket.data.expiresAt = decoded.exp ? decoded.exp * 1000 : undefined;

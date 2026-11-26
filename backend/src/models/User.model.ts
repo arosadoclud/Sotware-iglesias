@@ -21,6 +21,7 @@ export interface IUser extends Document {
   passwordHash: string;
   fullName: string;
   avatarUrl?: string;
+  sessionVersion?: number;
   role: UserRole;
   permissions: string[];           // Permisos personalizados
   useCustomPermissions: boolean;   // Si true, usa permissions; si false, usa los del rol
@@ -86,6 +87,7 @@ const UserSchema = new Schema<IUser>(
       maxlength: [255, 'El nombre no puede exceder 255 caracteres'],
     },
     avatarUrl: { type: String, default: '' },
+    sessionVersion: { type: Number, default: 0 },
     role: {
       type: String,
       enum: Object.values(UserRole),
@@ -180,6 +182,9 @@ UserSchema.pre('save', async function (next) {
   try {
     const salt = await bcrypt.genSalt(10);
     this.passwordHash = await bcrypt.hash(this.passwordHash, salt);
+    if (!this.isNew) {
+      this.sessionVersion = (this.sessionVersion ?? 0) + 1;
+    }
     next();
   } catch (error: any) {
     next(error);

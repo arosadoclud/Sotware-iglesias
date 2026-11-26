@@ -8,7 +8,9 @@ import Church from '../models/Church.model';
 async function importPersonsToProduction() {
   try {
     // Leer archivo exportado
-    const exportPath = path.join(__dirname, 'persons-export.json');
+    const input = process.argv[2];
+    if (!input) throw new Error('Indica explícitamente el archivo de importación autorizado');
+    const exportPath = path.resolve(input);
     
     if (!fs.existsSync(exportPath)) {
       console.log('❌ No se encontró el archivo de personas');
@@ -18,7 +20,6 @@ async function importPersonsToProduction() {
 
     const exportData = JSON.parse(fs.readFileSync(exportPath, 'utf-8'));
     console.log('✅ Archivo de personas cargado');
-    console.log(`📅 Exportado desde: ${exportData.sourceChurch}`);
     console.log(`🕒 Fecha: ${exportData.exportedAt}`);
     console.log(`👥 Personas a importar: ${exportData.count}`);
 
