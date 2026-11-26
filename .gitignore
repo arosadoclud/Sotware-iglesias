@@ -42,3 +42,5 @@ backend/uploads/*
 
 # Credenciales privadas (no subir)
 CREDENTIALS-PRIVATE.md
+# Exports can contain membership records. Keep them out of Git.
+/backend/src/scripts/persons-export.json

@@ -108,9 +108,13 @@ export const update = async (req: AuthRequest, res: Response, next: NextFunction
     const { resource, id } = req.params;
     const Model = getModel(resource);
 
+    const changes = Object.fromEntries(Object.entries(req.body).filter(([key]) =>
+      !['churchId', 'createdBy', 'updatedBy', '_id'].includes(key) &&
+      !key.startsWith('$') && !key.includes('.')
+    ));
     const record = await Model.findOneAndUpdate(
       { _id: id, churchId: req.churchId },
-      { ...req.body, updatedBy: req.user?._id },
+      { $set: { ...changes, updatedBy: req.user?._id } },
       { new: true, runValidators: true }
     );
 

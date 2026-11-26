@@ -87,9 +87,9 @@ app.use(compression());
 
 // ── LOGGING ────────────────────────────────────────────────────────────────────
 if (envConfig.nodeEnv === 'development') {
-  app.use(morgan('dev'));
+  app.use(morgan(':method :status :response-time ms'));
 } else {
-  app.use(morgan('combined', {
+  app.use(morgan(':method :status :response-time ms', {
     stream: { write: (msg: string) => logger.info(msg.trim()) },
   }));
 }

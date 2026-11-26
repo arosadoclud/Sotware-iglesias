@@ -11,12 +11,14 @@ export const getPersons = async (req: AuthRequest, res: Response, next: NextFunc
 
     if (status) filter.status = status;
     if (ministry) filter.ministry = ministry;
-    if (search) filter.fullName = { $regex: search, $options: 'i' };
+    if (typeof search === 'string' && search.length <= 200 && search) {
+      filter.fullName = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    }
     if (roleId) filter['roles.roleId'] = roleId;
 
     // Paginación
-    const page = parseInt((req.query.page as string) || '1', 10);
-    const limit = parseInt((req.query.limit as string) || '10', 10);
+    const page = Math.min(100000, Math.max(1, parseInt(String(req.query.page), 10) || 1));
+    const limit = Math.min(1000, Math.max(1, parseInt(String(req.query.limit), 10) || 10));
     const skip = (page - 1) * limit;
 
     // Proyección de campos
@@ -32,18 +34,6 @@ export const getPersons = async (req: AuthRequest, res: Response, next: NextFunc
       Person.countDocuments(filter)
     ]);
 
-    console.log('📋 GET PERSONS - Resultados:');
-    console.log('  Total personas encontradas:', total);
-    console.log('  Personas en esta página:', persons.length);
-    console.log('  Filtros aplicados:', JSON.stringify({ status, ministry, search, roleId }));
-    if (roleId) {
-      console.log('  🎯 Filtro por rol aplicado. Personas con ese rol:');
-      persons.forEach(p => {
-        console.log(`    - ${p.fullName}: ${p.roles.length} roles`);
-        p.roles.forEach((r: any) => console.log(`       • ${r.roleName}`));
-      });
-    }
-
     res.json({
       success: true,
       data: persons,
@@ -57,7 +47,7 @@ export const getPersons = async (req: AuthRequest, res: Response, next: NextFunc
 
 export const getPerson = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const person = await Person.findOne({ _id: req.params.id, churchId: req.churchId }).populate('userId', 'fullName email role isActive');
+    const person = await Person.findOne({ _id: req.params.id, churchId: req.churchId }).populate({ path: 'userId', select: 'fullName email role isActive', match: { churchId: req.churchId } });
     if (!person) return res.status(404).json({ success: false, message: 'Persona no encontrada' });
     res.json({ success: true, data: person });
   } catch (error) { next(error); }
@@ -65,51 +55,34 @@ export const getPerson = async (req: AuthRequest, res: Response, next: NextFunct
 
 export const createPerson = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    console.log('\n🆕 CREATE PERSON - Datos recibidos:');
-    console.log('  Body completo:', JSON.stringify(req.body, null, 2));
-    console.log('  Roles en body:', req.body.roles);
-    console.log('  RoleIds en body:', req.body.roleIds);
     
     const { userId: _ignoredUserId, churchId: _ignoredChurchId, ...personData } = req.body;
     const person = await Person.create({ ...personData, churchId: req.churchId });
     
-    console.log('  ✅ Person creada:');
-    console.log('  Nombre:', person.fullName);
-    console.log('  Roles después de crear:', person.roles);
-    console.log('  Cantidad de roles:', person.roles.length);
     
     res.status(201).json({ success: true, data: person });
   } catch (error) {
-    console.error('❌ Error al crear persona:', error);
     next(error);
   }
 };
 
 export const updatePerson = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    console.log('\n📝 UPDATE PERSON - Datos recibidos:');
-    console.log('  Person ID:', req.params.id);
-    console.log('  Body completo:', JSON.stringify(req.body, null, 2));
-    console.log('  Roles en body:', req.body.roles);
-    console.log('  RoleIds en body:', req.body.roleIds);
     
     const { userId: _ignoredUserId, churchId: _ignoredChurchId, ...personData } = req.body;
     const person = await Person.findOneAndUpdate(
       { _id: req.params.id, churchId: req.churchId },
-      personData,
+      { $set: Object.fromEntries(Object.entries(personData).filter(([key]) =>
+        key !== '_id' && !key.startsWith('$') && !key.includes('.')
+      )) },
       { new: true, runValidators: true }
     );
     
     if (!person) return res.status(404).json({ success: false, message: 'Persona no encontrada' });
     
-    console.log('  ✅ Person actualizada:');
-    console.log('  Nombre:', person.fullName);
-    console.log('  Roles después de actualizar:', person.roles);
-    console.log('  Cantidad de roles:', person.roles.length);
     
     res.json({ success: true, data: person });
   } catch (error) { 
-    console.error('❌ Error al actualizar persona:', error);
     next(error); 
   }
 };
@@ -157,7 +130,7 @@ export const linkPersonUser = async (req: AuthRequest, res: Response, next: Next
     }
     person.userId = userId ? new mongoose.Types.ObjectId(userId) : undefined;
     await person.save();
-    await person.populate('userId', 'fullName email role isActive');
+    await person.populate({ path: 'userId', select: 'fullName email role isActive', match: { churchId: req.churchId } });
     res.json({ success: true, data: person });
   } catch (error) { next(error); }
 };
