@@ -45,7 +45,7 @@
   box-shadow: 0 30px 90px #14263f26;
   max-width: min(860px, calc(100vw - 24px)) !important;
 }
-.letter-dialog input,
+.letter-dialog input:not([type='radio']),
 .letter-dialog select,
 .letter-dialog textarea {
   min-height: 44px;

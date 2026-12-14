@@ -565,7 +565,7 @@ const LetterWizardPage = () => {
 
   // Step indicator component - Improved
   const StepIndicator = () => (
-    <div className="flex items-center justify-center mb-8">
+    <div className="mb-2 flex shrink-0 items-center justify-center">
       {[1, 2, 3].map((s, idx) => (
         <div key={s} className="flex items-center">
           <div className="flex flex-col items-center">
@@ -610,80 +610,35 @@ const LetterWizardPage = () => {
 
   // Step 1: Select letter type
   const renderStep1 = () => (
-    <div className="space-y-4">
-      <div className="text-center mb-6">
-        <h3 className="text-lg font-semibold text-neutral-800">
-          ¿Qué tipo de carta deseas crear?
-        </h3>
-        <p className="text-sm text-neutral-500">
-          Selecciona una opción para continuar
-        </p>
+    <fieldset className="min-w-0">
+      <legend className="mb-3 text-base font-semibold text-neutral-900">
+        Tipo de carta
+      </legend>
+      <div className="grid gap-2.5 pb-1 sm:grid-cols-2">
+        {LETTER_TYPES.map(({ id, icon: Icon, name, description, color }) => (
+          <label key={id} className="relative block min-w-0 cursor-pointer">
+            <input
+              type="radio"
+              name="letter-type"
+              value={id}
+              checked={selectedType === id}
+              onChange={() => setSelectedType(id)}
+              className="peer sr-only"
+            />
+            <span className="flex h-full items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3 transition-colors hover:border-primary-400 peer-checked:border-primary-600 peer-checked:bg-primary-50 peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary-600">
+              <span aria-hidden="true" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${color}`}>
+                <Icon className="h-5 w-5 text-white" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-neutral-900">{name}</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-neutral-600">{description}</span>
+              </span>
+              {selectedType === id && <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-primary-700" />}
+            </span>
+          </label>
+        ))}
       </div>
-
-      <div className="grid gap-3">
-        {LETTER_TYPES.map((type, index) => {
-          const Icon = type.icon
-          const isSelected = selectedType === type.id
-          return (
-            <motion.div
-              key={type.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-              whileHover={{ scale: 1.01, x: 4 }}
-              whileTap={{ scale: 0.99 }}
-            >
-              <Card
-                role="button"
-                tabIndex={0}
-                aria-pressed={isSelected}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setSelectedType(type.id)
-                  }
-                }}
-                className={`cursor-pointer transition-all duration-200 ${
-                  isSelected
-                    ? 'ring-2 ring-primary-500 bg-gradient-to-r from-primary-50 to-white shadow-md border-primary-200'
-                    : 'hover:shadow-md hover:border-neutral-300 border-neutral-200'
-                }`}
-                onClick={() => setSelectedType(type.id)}
-              >
-                <CardContent className="flex items-center gap-4 p-4">
-                  <div
-                    className={`w-12 h-12 rounded-xl ${type.color} flex items-center justify-center shadow-sm`}
-                  >
-                    <Icon className="w-6 h-6 text-white" />
-                  </div>
-                  <div className="flex-1">
-                    <h4
-                      className={`font-semibold ${isSelected ? 'text-primary-700' : 'text-neutral-800'}`}
-                    >
-                      {type.name}
-                    </h4>
-                    <p className="text-sm text-neutral-500">
-                      {type.description}
-                    </p>
-                  </div>
-                  <div
-                    className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
-                      isSelected
-                        ? 'border-primary-500 bg-primary-500'
-                        : 'border-neutral-300'
-                    }`}
-                  >
-                    {isSelected && (
-                      <CheckCircle2 className="w-4 h-4 text-white" />
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          )
-        })}
-      </div>
-    </div>
+    </fieldset>
   )
 
   // Step 2: Fill form - Improved UI
@@ -1447,9 +1402,9 @@ const LetterWizardPage = () => {
         <DialogContent className="letter-dialog max-w-2xl max-h-[90vh] flex flex-col bg-gradient-to-b from-white to-neutral-50">
           <DialogHeader className="flex-shrink-0">
             <DialogTitle className="text-center text-lg font-semibold text-neutral-800">
-              {step === 1 && '✨ Nueva Carta'}
-              {step === 2 && '✏️ Completa los Datos'}
-              {step === 3 && '👁️ Vista Previa y Descarga'}
+              {step === 1 && 'Nueva carta'}
+              {step === 2 && 'Datos de la carta'}
+              {step === 3 && 'Vista previa y descarga'}
             </DialogTitle>
           </DialogHeader>
 
@@ -1479,7 +1434,7 @@ const LetterWizardPage = () => {
           </div>
 
           {/* Navigation Buttons */}
-          <div className="flex justify-between pt-4 pb-2 border-t border-neutral-200 bg-white rounded-b-lg flex-shrink-0 mt-4">
+          <div className="flex shrink-0 justify-between gap-3 border-t border-neutral-200 pt-3">
             <Button
               variant="outline"
               onClick={step === 1 ? () => setShowWizard(false) : prevStep}
@@ -1492,6 +1447,7 @@ const LetterWizardPage = () => {
             {step < 3 && (
               <Button
                 onClick={nextStep}
+                disabled={step === 1 && !selectedType}
                 className="gap-2 bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 shadow-sm"
               >
                 Siguiente
