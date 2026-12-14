@@ -104,7 +104,6 @@ export function LetterPaper({
           <p>{pastorTitle || 'Pastor'}</p>
           <strong>{pastor}</strong>
           {identification && <small>Cédula: {identification}</small>}
-          <BrandLogo />
         </div>
       )}
       {police && (
@@ -119,6 +118,7 @@ export function LetterPaper({
           </div>
         </div>
       )}
+      <img className="letter-paper-stamp" src="/sello-dios-fuerte.png" alt="Sello de la Iglesia Evangélica Dios Fuerte" />
     </article>
   )
 }

@@ -436,9 +436,12 @@
   margin: 10px 0;
   color: #b48c22;
 }
-.letter-paper-signature .brand-logo {
+.letter-paper-stamp {
+  display: block;
   width: 86px;
+  height: auto;
   margin: 20px auto 0;
+  break-inside: avoid;
 }
 .letters-history-panel .letters-history-content {
   padding: 28px;

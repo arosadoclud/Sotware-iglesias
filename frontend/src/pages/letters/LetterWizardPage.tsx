@@ -131,6 +131,32 @@ interface GeneratedLetter {
   createdAt: string
 }
 
+const SENDER_DEFAULTS = {
+  nombre_iglesia: 'Iglesia Dios Fuerte Arca Evangélica',
+  direccion_iglesia: 'Carretera de Manoguayabo, núm. 251, municipio Santo Domingo Oeste, provincia Santo Domingo, República Dominicana',
+  nombre_pastor: 'Mery Campusano',
+  titulo_pastor: 'Pastora'
+}
+
+function currentLetterDate() {
+  return new Date().toLocaleDateString('es-DO', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'America/Santo_Domingo'
+  })
+}
+
+const NAME_CONNECTORS = new Set(['de', 'del', 'la', 'las', 'los', 'y'])
+
+function capitalizeName(value: string) {
+  return value.trim().replace(/\s+/g, ' ').replace(/\p{L}+/gu, (word, index) => {
+    const lower = word.toLocaleLowerCase('es')
+    if (index > 0 && NAME_CONNECTORS.has(lower)) return lower
+    return lower.charAt(0).toLocaleUpperCase('es') + lower.slice(1)
+  })
+}
+
 const LetterWizardPage = () => {
   const { hasPermission } = useAuthStore()
   const canCreate = hasPermission(P.LETTERS_CREATE)
@@ -152,11 +178,8 @@ const LetterWizardPage = () => {
   const [formData, setFormData] = useState({
     ...PERMISSION_DEFAULTS,
     // Mi iglesia
-    nombre_iglesia: '',
-    direccion_iglesia: '',
+    ...SENDER_DEFAULTS,
     telefono_iglesia: '',
-    nombre_pastor: '',
-    titulo_pastor: 'Pastora',
     // Destinatario
     iglesia_destinatario: '',
     pastor_destinatario: '',
@@ -168,11 +191,7 @@ const LetterWizardPage = () => {
     tema_evento: '',
     hora_actividad: '7:00 P.M.',
     // Recomendación
-    fecha_carta: new Date().toLocaleDateString('es-DO', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    }),
+    fecha_carta: currentLetterDate(),
     nombre_persona: '',
     titulo_persona: 'Hno.',
     años_conocido: 'varios años',
@@ -234,11 +253,8 @@ const LetterWizardPage = () => {
     setSelectedType(null)
     setFormData({
       ...PERMISSION_DEFAULTS,
-      nombre_iglesia: '',
-      direccion_iglesia: '',
+      ...SENDER_DEFAULTS,
       telefono_iglesia: '',
-      nombre_pastor: '',
-      titulo_pastor: 'Pastora',
       iglesia_destinatario: '',
       pastor_destinatario: '',
       institucion_destino: '',
@@ -247,11 +263,7 @@ const LetterWizardPage = () => {
       fecha_actividad: '',
       tema_evento: '',
       hora_actividad: '7:00 P.M.',
-      fecha_carta: new Date().toLocaleDateString('es-DO', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-      }),
+      fecha_carta: currentLetterDate(),
       nombre_persona: '',
       titulo_persona: 'Hno.',
       años_conocido: 'varios años',
@@ -331,6 +343,9 @@ const LetterWizardPage = () => {
     }
     if (step === 2 && !validateForm()) {
       return
+    }
+    if (step === 2) {
+      setFormData((data) => ({ ...data, fecha_carta: currentLetterDate() }))
     }
     setStep(step + 1)
   }
@@ -503,13 +518,13 @@ const LetterWizardPage = () => {
     const vars = letter.variablesUsed || {}
     setFormData({
       ...PERMISSION_DEFAULTS,
-      nombre_iglesia: vars.nombre_iglesia || '',
-      direccion_iglesia: vars.direccion_iglesia || '',
+      nombre_iglesia: vars.nombre_iglesia || SENDER_DEFAULTS.nombre_iglesia,
+      direccion_iglesia: vars.direccion_iglesia || SENDER_DEFAULTS.direccion_iglesia,
       telefono_iglesia: vars.telefono_iglesia || '',
-      nombre_pastor: vars.nombre_pastor || '',
-      titulo_pastor: vars.titulo_pastor || 'Pastora',
-      iglesia_destinatario: vars.iglesia_destinatario || '',
-      pastor_destinatario: vars.pastor_destinatario || '',
+      nombre_pastor: vars.nombre_pastor || SENDER_DEFAULTS.nombre_pastor,
+      titulo_pastor: vars.titulo_pastor || SENDER_DEFAULTS.titulo_pastor,
+      iglesia_destinatario: capitalizeName(vars.iglesia_destinatario || ''),
+      pastor_destinatario: capitalizeName(vars.pastor_destinatario || ''),
       institucion_destino: vars.institucion_destino || '',
       tipo_evento: vars.tipo_evento || 'culto de Jóvenes',
       dia_actividad: vars.dia_actividad || 'viernes',
@@ -518,11 +533,7 @@ const LetterWizardPage = () => {
       hora_actividad: vars.hora_actividad || '7:00 P.M.',
       fecha_carta:
         vars.fecha_carta ||
-        new Date().toLocaleDateString('es-DO', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric'
-        }),
+        currentLetterDate(),
       nombre_persona: vars.nombre_persona || '',
       titulo_persona: vars.titulo_persona || 'Hno.',
       años_conocido: vars.años_conocido || 'varios años',
@@ -872,10 +883,8 @@ const LetterWizardPage = () => {
               <Input
                 id="letter-fecha_carta"
                 value={formData.fecha_carta}
-                onChange={(e) =>
-                  setFormData({ ...formData, fecha_carta: e.target.value })
-                }
-                placeholder="14 de febrero del 2026"
+                readOnly
+
                 className="border-green-200 focus:border-green-400 focus:ring-green-400/20"
               />
             </div>
@@ -892,6 +901,10 @@ const LetterWizardPage = () => {
               <Input
                 id="letter-iglesia_destinatario"
                 value={formData.iglesia_destinatario}
+                onBlur={(e) => {
+                  const name = capitalizeName(e.currentTarget.value)
+                  setFormData((data) => ({ ...data, iglesia_destinatario: name }))
+                }}
                 onChange={(e) =>
                   setFormData({
                     ...formData,
@@ -912,6 +925,10 @@ const LetterWizardPage = () => {
               <Input
                 id="letter-pastor_destinatario"
                 value={formData.pastor_destinatario}
+                onBlur={(e) => {
+                  const name = capitalizeName(e.currentTarget.value)
+                  setFormData((data) => ({ ...data, pastor_destinatario: name }))
+                }}
                 onChange={(e) =>
                   setFormData({
                     ...formData,
@@ -957,10 +974,8 @@ const LetterWizardPage = () => {
             <Input
               id="letter-fecha_carta"
               value={formData.fecha_carta}
-              onChange={(e) =>
-                setFormData({ ...formData, fecha_carta: e.target.value })
-              }
-              placeholder="14 de febrero del 2026"
+              readOnly
+
               className="border-purple-200 focus:border-purple-400 focus:ring-purple-400/20"
             />
           </div>
